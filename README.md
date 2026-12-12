@@ -30,6 +30,8 @@ Plushtrap: ✕ or □ = flashlight. Fredbear talking: ✕ / ○ to go on.
 
 ## Install
 
+> **No computer?** You can do everything with an Android phone: see [PHONE-INSTALL.md](PHONE-INSTALL.md).
+
 1. Download `FNaF4_Vita_vX.X_release.vpk` and `fnaf4_data_tool.zip` from [Releases](https://github.com/noxgp/fnaf4_ps_vita/releases).
 2. Install the VPK with VitaShell.
 3. Make the game data from your own APK (below) and copy the `fnaf4_data/game` folder to `ux0:data/fnaf4/game/`.
