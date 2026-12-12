@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Build the FNaF 3 PS Vita game data from your own Android APK (version 2.0.4).
+"""Build the FNaF 4 PS Vita game data from your own Android APK (version 2.0.4).
 
 usage:
-    python tools/build_data.py fnaf3.apk [--out fnaf3_data] [--vpk FNaF3_Vita.vpk]
+    python tools/build_data.py fnaf4.apk [--out fnaf4_data] [--vpk FNaF4_Vita.vpk]
 
 Writes <out>/game/ with:
     game.ccn      the game's application.ccn without its image bank
     images.pak    all images, pre-scaled to the Vita screen, in GPU texture formats
     snd/sNNNN.ogg all sounds as Ogg Vorbis (WAV is encoded with soundfile, or ffmpeg if soundfile isn't installed)
 
-With --vpk, also writes <out>/FNaF3_Vita_full.vpk: the given VPK with the data inside
+With --vpk, also writes <out>/FNaF4_Vita_full.vpk: the given VPK with the data inside
 (installed to app0:data/). Keep that file for yourself: it contains the game's files.
 """
 import argparse, io, json, os, struct, subprocess, sys, tempfile, zipfile
@@ -21,6 +21,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from imgdec import decode, iter_images   # noqa: E402
 from ccn import read_ois                  # noqa: E402
+from remap import remap                   # noqa: E402
 
 SX, SY = 960 / 1024, 544 / 768   # images are stored at exactly the Vita's screen scale
 KYSO = set()                     # jumpscare frames: stored at half that size
@@ -135,7 +136,7 @@ def build_pak(d, img_pos, kyso, out):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('apk')
-    ap.add_argument('--out', default='fnaf3_data')
+    ap.add_argument('--out', default='fnaf4_data')
     ap.add_argument('--vpk', help='engine VPK to combine with the data into an all-in-one VPK')
     args = ap.parse_args()
 
@@ -151,7 +152,9 @@ def main():
         if cid == 0x6666:
             img_pos = p + 8
     if oi_pos is None or img_pos is None:
-        sys.exit('application.ccn has an unexpected layout: is this the FNaF 3 Android APK 2.0.4?')
+        sys.exit('application.ccn has an unexpected layout: is this the FNaF 4 Android APK 2.0.4?')
+
+    d = remap(d, oi_pos)   # extension numbers -> the player's
 
     print('images...')
     kyso = kyso_images(d, oi_pos)
@@ -179,7 +182,7 @@ def main():
     print('  %d sounds' % len(names))
 
     if args.vpk:
-        full = os.path.join(args.out, 'FNaF3_Vita_full.vpk')
+        full = os.path.join(args.out, 'FNaF4_Vita_full.vpk')
         print('all-in-one VPK...')
         with zipfile.ZipFile(args.vpk) as src, zipfile.ZipFile(full, 'w', zipfile.ZIP_DEFLATED) as dst:
             ours = set()
@@ -194,7 +197,7 @@ def main():
                     p = os.path.join(root, fn)
                     dst.write(p, 'data/' + os.path.relpath(p, game).replace(os.sep, '/'))
         print('  ' + full)
-    print('done: copy %s to ux0:data/fnaf3/game/' % game)
+    print('done: copy %s to ux0:data/fnaf4/game/' % game)
 
 
 if __name__ == '__main__':
