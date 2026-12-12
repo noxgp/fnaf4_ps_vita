@@ -28,6 +28,15 @@ This is not an emulator. It is a Clickteam Fusion runtime written from scratch i
 
 Plushtrap: ✕ or □ = flashlight. Fredbear talking: ✕ / ○ to go on.
 
+## Install
+
+1. Download `FNaF4_Vita_vX.X_release.vpk` and `fnaf4_data_tool.zip` from [Releases](https://github.com/noxgp/fnaf4_ps_vita/releases).
+2. Install the VPK with VitaShell.
+3. Make the game data from your own APK (below) and copy the `fnaf4_data/game` folder to `ux0:data/fnaf4/game/`.
+4. Start the game from the LiveArea.
+
+Saves go to `ux0:data/fnaf4/`. Updating the port only needs the new VPK; the data folder stays.
+
 ## Making the game data (Windows / Mac / Linux / Android)
 
 The data tool (`tools/`, or `fnaf4_data_tool.zip` from the release) turns your own FNaF 4 Android APK (version 2.0.4) into the files the port loads. Needs Python 3.8+.
