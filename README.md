@@ -28,6 +28,29 @@ This is not an emulator. It is a Clickteam Fusion runtime written from scratch i
 
 Plushtrap: ✕ or □ = flashlight. Fredbear talking: ✕ / ○ to go on.
 
+## Making the game data (Windows / Mac / Linux / Android)
+
+The data tool (`tools/`, or `fnaf4_data_tool.zip` from the release) turns your own FNaF 4 Android APK (version 2.0.4) into the files the port loads. Needs Python 3.8+.
+
+**Windows / Mac / Linux**
+```
+pip install numpy Pillow soundfile          # Windows: py -m pip install ...
+python3 build_data.py Five_Nights_At_Freddy_S_4_2_0_4.apk     # Windows: py build_data.py ...
+```
+
+**Android (Termux, from F-Droid)**
+```
+pkg install python python-numpy python-pillow ffmpeg
+termux-setup-storage
+cd ~/storage/downloads/fnaf4_data_tool
+python build_data.py ~/storage/downloads/Five_Nights_At_Freddy_S_4_2_0_4.apk
+```
+(soundfile has no Termux build; ffmpeg encodes the sounds instead.)
+
+**iPhone / iPad** – not supported (no reliable Python with numpy + Pillow + an Ogg encoder); use a computer or an Android phone.
+
+Then copy the resulting `fnaf4_data/game` folder to `ux0:data/fnaf4/game/` on the Vita (VitaShell FTP / USB) and start the game.
+
 ## Building
 
 Needs VitaSDK (hardfp) and SDL2 for Vita with `patches/sdl2-vita-rgba4444.patch`.

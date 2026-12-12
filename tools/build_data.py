@@ -64,7 +64,11 @@ def to_ogg(src, dst):
         data, rate = sf.read(src, always_2d=True)
         sf.write(dst, data, rate, format='OGG', subtype='VORBIS')
     except ImportError:
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-c:a', 'libvorbis', '-q:a', '4', dst], check=True)
+        try:
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-c:a', 'libvorbis', '-q:a', '4', dst], check=True)
+        except FileNotFoundError:
+            sys.exit('need an Ogg Vorbis encoder for the sounds: "pip install soundfile" (Windows / Mac / Linux) '
+                     'or install ffmpeg (Termux: "pkg install ffmpeg")')
 
 
 def align8(x):
@@ -111,8 +115,11 @@ def conv(item):
 def build_pak(d, img_pos, kyso, out):
     nslots = struct.unpack_from('<H', d, img_pos)[0]
     items = [(h, hdr, data, h in kyso) for h, hdr, data in iter_images(d, img_pos)]
-    with Pool() as p:
-        res = p.map(conv, items, chunksize=8)
+    try:
+        with Pool() as p:
+            res = p.map(conv, items, chunksize=8)
+    except (OSError, ImportError, NotImplementedError):   # phones (Termux, iOS) may not allow worker processes
+        res = [conv(it) for it in items]
     entries = {h: e for h, e, b in res}
     n = max(nslots, max(entries) + 1)
     with open(out, 'wb') as f:
