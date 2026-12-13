@@ -1221,7 +1221,7 @@ static struct { bool open = false, waiting = false, waitRelease = false; int sel
 static const int BM_ROWS = plat::A_COUNT + 1;   // row 0 = preset
 static const int BM_Y0 = 100, BM_RH = 38;
 static const int OPT_FRAME = 19;   // FNaF 4 Options (Vita Options lives there)
-#define PORT_VERSION "1.1.0"
+#define PORT_VERSION "1.0.1"
 static bool optItemHit(float x, float y) { return x >= 312 && x < 712 && y >= 506 && y < 586; }   // "Vita Options", between the grid and Sound Test
 static bool anyPadHeld(const plat::PadState& p) {
     return p.up || p.down || p.left || p.right || p.cross || p.circle || p.square || p.triangle || p.l1 || p.r1 || p.start || p.select;

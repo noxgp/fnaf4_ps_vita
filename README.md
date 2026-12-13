@@ -62,6 +62,17 @@ python build_data.py ~/storage/downloads/Five_Nights_At_Freddy_S_4_2_0_4.apk
 
 Then copy the resulting `fnaf4_data/game` folder to `ux0:data/fnaf4/game/` on the Vita (VitaShell FTP / USB) and start the game.
 
+## Changelog
+
+**v1.0.1 (Update 2)**
+- Minigames: the CRT filter (Options → Vita Options) now only covers the minigames themselves (it used to show up on the loading screens instead) and is much stronger: denser scanlines, aperture grille, darker tube edges
+- Minigames: the talk text is written out letter by letter
+- Fonts closer to the original: Times New Roman text uses Liberation Serif, the "LCD Solid" captions use a pixel font (VT323); both are under the SIL Open Font License
+- Version shown on the title screen: V 1.0.1
+
+**v1.0.0 (Update 1)**
+- First release
+
 ## Building
 
 Needs VitaSDK (hardfp) and SDL2 for Vita with `patches/sdl2-vita-rgba4444.patch`.
