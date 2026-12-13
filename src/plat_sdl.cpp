@@ -382,10 +382,11 @@ void rect(int x, int y, int w, int h, uint32_t rgb, int opacity) {
 
 // ---- fonts
 struct TTF { std::vector<uint8_t> data; stbtt_fontinfo info; bool ok = false; };
-static TTF ttfs[7];   // 0 sans, 1 sans bold, 2 mono, 3 mono bold, 4-6 CJK fallback (JP, KR, SC) for subtitles
+static TTF ttfs[10];   // 0 sans, 1 sans bold, 2 mono, 3 mono bold, 4-6 CJK fallback (JP, KR, SC) for subtitles, 7 pixel (VT323, for "LCD Solid")
 static TTF& ttf(int k) {
-    static const char* files[7] = {"fonts/DejaVuSans.ttf", "fonts/DejaVuSans-Bold.ttf", "fonts/DejaVuSansMono.ttf", "fonts/DejaVuSansMono-Bold.ttf",
-                                   "fonts/NotoSansCJKJP-subtitles.otf", "fonts/NotoSansCJKKR-subtitles.otf", "fonts/NotoSansCJKSC-subtitles.otf"};
+    static const char* files[10] = {"fonts/DejaVuSans.ttf", "fonts/DejaVuSans-Bold.ttf", "fonts/DejaVuSansMono.ttf", "fonts/DejaVuSansMono-Bold.ttf",
+                                   "fonts/NotoSansCJKJP-subtitles.otf", "fonts/NotoSansCJKKR-subtitles.otf", "fonts/NotoSansCJKSC-subtitles.otf", "fonts/VT323-Regular.ttf",
+                                   "fonts/LiberationSerif-Regular.ttf", "fonts/LiberationSerif-Bold.ttf"};
     TTF& t = ttfs[k];
     if (!t.ok && t.data.empty()) {
         t.data = readFile(font_path(files[k]));
@@ -397,6 +398,7 @@ static TTF& ttf(int k) {
 static void fontFor(int font, int& k, float& px) {
     k = 0; px = font == -1 ? 34.f : 16.f;
     if (font <= -100) { int v = -font - 100; px = (float)(v >> 1); k = v & 1; return; }
+    if (getenv("FNAF_FONTLOG") && fontDefs && !fontDefs->count(font)) LOG("font %d missing\n", font);
     if (fontDefs) {
         auto it = fontDefs->find(font);
         if (it != fontDefs->end()) {
@@ -405,6 +407,9 @@ static void fontFor(int font, int& k, float& px) {
             std::string f = lower(it->second.face);
             bool mono = f.find("consolas") != std::string::npos || f.find("computers") != std::string::npos || f.find("courier") != std::string::npos;
             k = (mono ? 2 : 0) + (bold ? 1 : 0);
+            if (getenv("FNAF_FONTLOG")) LOG("font %d '%s' h=%d w=%d\n", font, it->second.face.c_str(), it->second.height, it->second.weight);
+            if (f.find("lcd") != std::string::npos && ttf(7).ok) { k = 7; px *= 1.3f; }   // the minigames' pixel font
+            if (f.find("times") != std::string::npos && ttf(bold ? 9 : 8).ok) k = bold ? 9 : 8;   // Times New Roman -> Liberation Serif
         }
     }
 }
@@ -740,6 +745,7 @@ void loadBindings() {
     if (n >= 5) { optCamMap = !!e[0]; optStick = !!e[1]; optMenuSnd = !!e[2]; optCredit = !!e[3]; optLoadIcon = !!e[4]; }
     if (n >= 6) optCRT = !!e[5];
     if (n >= 8) { optHideJoy = !!e[6]; optHints = !!e[7]; }
+    if (getenv("FNAF_OPTLOG")) LOG("cfg n=%d hidejoy=%d\n", n, optHideJoy);
     fclose(f);
 }
 void saveBindings() {
@@ -1215,7 +1221,7 @@ static struct { bool open = false, waiting = false, waitRelease = false; int sel
 static const int BM_ROWS = plat::A_COUNT + 1;   // row 0 = preset
 static const int BM_Y0 = 100, BM_RH = 38;
 static const int OPT_FRAME = 19;   // FNaF 4 Options (Vita Options lives there)
-#define PORT_VERSION "1.0.0"
+#define PORT_VERSION "1.1.0"
 static bool optItemHit(float x, float y) { return x >= 312 && x < 712 && y >= 506 && y < 586; }   // "Vita Options", between the grid and Sound Test
 static bool anyPadHeld(const plat::PadState& p) {
     return p.up || p.down || p.left || p.right || p.cross || p.circle || p.square || p.triangle || p.l1 || p.r1 || p.start || p.select;
@@ -1548,12 +1554,15 @@ static void drawPause(Run* rh) {
 }
 // Extra Options > CRT Filter: soft scanlines over the 8-bit minigames
 static void drawCRT(Run* rh) {
-    int f = rh->frameIndex;
-    if (!plat::optCRT || !(f == 2 || f == 6 || f == 17)) return;
-    for (int y = 0; y < rh->app->h; y += 4) gfx::rect(0, y + 2, rh->app->w, 2, 0x000000, 70);
-    for (int i = 0; i < 6; i++) {   // darker edges
-        int a = 60 - i * 10, w = 6 + i * 6;
-        gfx::rect(0, 0, w, rh->app->h, 0x000000, a / 3); gfx::rect(rh->app->w - w, 0, w, rh->app->h, 0x000000, a / 3);
+    // only over the minigames themselves (frames with the on-screen joystick), never the loading / night-intro screens
+    if (!plat::optCRT || rh->frameIndex == 19) return;
+    int W = rh->app->w, H = rh->app->h;
+    for (int y = 0; y < H; y += 3) gfx::rect(0, y + 2, W, 1, 0x000000, 120);         // scanlines
+    for (int x = 0; x < W; x += 3) gfx::rect(x + 2, 0, 1, H, 0x000000, 28);          // faint aperture grille
+    for (int i = 0; i < 10; i++) {                                                     // rounded-tube vignette
+        int a = 70 - i * 7, w = 8 + i * 10;
+        gfx::rect(0, 0, w, H, 0x000000, a / 3); gfx::rect(W - w, 0, w, H, 0x000000, a / 3);
+        gfx::rect(0, 0, W, w * 3 / 4, 0x000000, a / 3); gfx::rect(0, H - w * 3 / 4, W, w * 3 / 4, 0x000000, a / 3);
     }
 }
 
@@ -1603,12 +1612,26 @@ void Run::draw() {
                 case 2: case 44:
                     if (o->img >= 0) gfx::image(o->img, x, y, o->scaleX, o->scaleY, o->angle, op, rgb, add);
                     break;
-                case 3:
-                    gfx::text(o->textFont, o->text, (int)x, (int)y, o->boxW, o->boxH, o->textColor, o->textFlags & 0xF, op);
+                case 3: {
+                    const std::string* ts = &o->text;
+                    std::string typed;
+                    if (o->def->name == "talk box") {   // minigame talk: letter by letter, like the PC game
+                        static std::map<Obj*, std::pair<std::string, int64_t>> seen;
+                        auto& sv = seen[o];
+                        if (sv.first != o->text) { sv.first = o->text; sv.second = timer; }
+                        size_t n = (size_t)std::max<int64_t>(0, (timer - sv.second) * 40 / 1000);
+                        if (n < o->text.size()) {
+                            typed = o->text;
+                            for (size_t i = n; i < typed.size(); i++) if (typed[i] != ' ' && typed[i] != '\n' && typed[i] != '\r') typed[i] = ' ';
+                            ts = &typed;
+                        }
+                    }
+                    gfx::text(o->textFont, *ts, (int)x, (int)y, o->boxW, o->boxH, o->textColor, o->textFlags & 0xF, op);
                     if (frameIndex == 1 && plat::optCredit && o->def->name == "copyright.String") {   // port credit, bottom-left of the title screen
                         gfx::text(o->textFont, "Ported to PS Vita by Nox  V " PORT_VERSION, 20, 768 - 20 - o->boxH, 600, o->boxH, o->textColor, 0, op);
                     }
                     break;
+                }
                 case 7: {
                     OIDef* d = o->def;
                     std::string s;
@@ -1646,7 +1669,7 @@ void Run::draw() {
             }
         }
     }
-    if (!crtDone) drawCRT(this);
+    (void)crtDone;   // no joystick on screen = not a minigame: no CRT
     if (frameIndex == OPT_FRAME) drawBindMenu(this);
     drawMenuCursor(this);
     if (plat::cursorVisible()) {
