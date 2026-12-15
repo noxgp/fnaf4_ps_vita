@@ -64,6 +64,12 @@ Then copy the resulting `fnaf4_data/game` folder to `ux0:data/fnaf4/game/` on th
 
 ## Changelog
 
+**v1.0.2 (Update 3)**
+- Minigames: the blue grid floors (and other tiled backgrounds) are drawn again, they were black
+- CRT filter retuned: plain scanlines and soft tube edges, no vertical grille
+- Pause menu in the FNaF 4 style (serif type, the title screen's red >> marker)
+- Fewer stutters the first times you close a door or turn around in a night: doors, hallways, closet and bed are loaded first
+
 **v1.0.1 (Update 2)**
 - Minigames: the CRT filter (Options → Vita Options) now only covers the minigames themselves (it used to show up on the loading screens instead) and is much stronger: denser scanlines, aperture grille, darker tube edges
 - Minigames: the talk text is written out letter by letter

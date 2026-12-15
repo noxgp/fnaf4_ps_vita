@@ -371,7 +371,8 @@ void Run::startFrame(int index) {
         if (d->type == 1 || (d->type == 0 && d->fill == 3)) {
             b.img = d->bimg;
             const ImgInfo* ii = gfx::info(b.img);
-            if (ii) { b.w = ii->w; b.h = ii->h; }
+            if (d->type == 0) b.tile = true;          // motif: keeps the quick backdrop's own size, tiled
+            else if (ii) { b.w = ii->w; b.h = ii->h; }
         }
         if (d->type == 0 && d->fill == 0 && b.img < 0) continue;
         if (getenv("FNAF_BKDLOG")) LOG("bkd %s type=%d obst=%d pos=%d,%d size=%dx%d L%d img=%d\n", d->name.c_str(), d->type, d->obstacle, b.x, b.y, b.w, b.h, b.layer, b.img);
@@ -429,8 +430,16 @@ void Run::collectFrameImagesOf(FrameDef& fr_, std::vector<int>& out) {
         bool r = false; for (const char* k : rare) if (n.find(k) != std::string::npos) r = true;
         if (r) addOiImages(app, lo.oiHandle, late);
     }
+    // and the pictures you see first in a night (doors, hallways, closet, bed, the room) before everything else
+    std::set<int> early;
+    for (auto& lo : fr->los) {
+        OIDef* d = app->oi(lo.oiHandle); if (!d) continue;
+        static const char* hot[] = {"peek", "door", "Door", "closet", "bed view", "Active_room", "carpet", "flash"};
+        for (const char* k : hot) if (d->name.find(k) != std::string::npos) { addOiImages(app, lo.oiHandle, early); break; }
+    }
     out.clear();
-    for (int h : imgs) if (!late.count(h)) out.push_back(h);
+    for (int h : imgs) if (early.count(h) && !late.count(h)) out.push_back(h);
+    for (int h : imgs) if (!early.count(h) && !late.count(h)) out.push_back(h);
     for (int h : imgs) if (late.count(h)) out.push_back(h);
 }
 

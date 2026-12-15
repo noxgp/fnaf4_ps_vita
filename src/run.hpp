@@ -222,7 +222,7 @@ struct Run {
     void resortZ();
     int zCounter = 0;
     int winX = 0, winY = 0;
-    struct Bkd { int x, y, w, h, img, layer, obstacle, type; int color; short oi; };
+    struct Bkd { int x, y, w, h, img, layer, obstacle, type; int color; short oi; bool tile = false; };
     std::vector<Bkd> backdrops;
     std::vector<std::pair<int, std::vector<Obj*>>> forEachPending;
     void runForEach(int id, std::vector<Obj*>& list);

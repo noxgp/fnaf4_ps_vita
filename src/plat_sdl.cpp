@@ -380,6 +380,11 @@ void rect(int x, int y, int w, int h, uint32_t rgb, int opacity) {
     SDL_RenderFillRectF(ren, &r);
 }
 
+void clip(int x, int y, int w, int h) {
+    if (w <= 0) { SDL_RenderSetClipRect(ren, nullptr); return; }
+    SDL_Rect r = {x, y, w, h}; SDL_RenderSetClipRect(ren, &r);
+}
+
 // ---- fonts
 struct TTF { std::vector<uint8_t> data; stbtt_fontinfo info; bool ok = false; };
 static TTF ttfs[10];   // 0 sans, 1 sans bold, 2 mono, 3 mono bold, 4-6 CJK fallback (JP, KR, SC) for subtitles, 7 pixel (VT323, for "LCD Solid")
@@ -397,6 +402,7 @@ static TTF& ttf(int k) {
 }
 static void fontFor(int font, int& k, float& px) {
     k = 0; px = font == -1 ? 34.f : 16.f;
+    if (font <= -10000) { int v = -font - 10000; px = (float)(v >> 1); k = (v & 1) ? 9 : 8; if (!ttf(k).ok) k = v & 1; return; }   // serif UI text (FNaF 4 look)
     if (font <= -100) { int v = -font - 100; px = (float)(v >> 1); k = v & 1; return; }
     if (getenv("FNAF_FONTLOG") && fontDefs && !fontDefs->count(font)) LOG("font %d missing\n", font);
     if (fontDefs) {
@@ -1221,7 +1227,7 @@ static struct { bool open = false, waiting = false, waitRelease = false; int sel
 static const int BM_ROWS = plat::A_COUNT + 1;   // row 0 = preset
 static const int BM_Y0 = 100, BM_RH = 38;
 static const int OPT_FRAME = 19;   // FNaF 4 Options (Vita Options lives there)
-#define PORT_VERSION "1.0.1"
+#define PORT_VERSION "1.0.2"
 static bool optItemHit(float x, float y) { return x >= 312 && x < 712 && y >= 506 && y < 586; }   // "Vita Options", between the grid and Sound Test
 static bool anyPadHeld(const plat::PadState& p) {
     return p.up || p.down || p.left || p.right || p.cross || p.circle || p.square || p.triangle || p.l1 || p.r1 || p.start || p.select;
@@ -1421,6 +1427,7 @@ static void drawMenuCursor(Run* rh) {
 }
 
 static int uiFont(int size, bool bold) { return -100 - (size * 2 + (bold ? 1 : 0)); }
+static int uiSerif(int size, bool bold) { return -10000 - (size * 2 + (bold ? 1 : 0)); }
 // blocky glowing caps like the game's prerendered option values (white core, yellow-green rim, olive glow)
 static const char* pxGlyph(char c) {
     static const char* const G[26] = {
@@ -1516,7 +1523,7 @@ namespace gfx { void beginCapture(int bg); void panorama(float fB); }
 // ------------------------------------------------------------ pause menu (START during a night or a minigame)
 namespace snd { void pauseDevice(bool p); }
 static struct { bool on = false, waitRelease = false; int sel = 0; } pz;
-static const char* const PZ_ITEM[2] = {"RESUME", "QUIT TO MENU"};
+static const char* const PZ_ITEM[2] = {"Resume", "Quit to Menu"};
 static bool pausable(Run* rh) { int f = rh->frameIndex; return f == 3 || f == 7 || f == 18; }   // FNaF 4: night, Plushtrap, BB minigame
 static void pauseClose() { pz.on = false; pz.waitRelease = true; snd::pauseDevice(false); }
 // returns true while paused: the game neither steps nor gets input
@@ -1542,23 +1549,28 @@ static bool pauseMenu(Run* rh) {
 }
 static void drawPause(Run* rh) {
     if (!pz.on) return;
-    gfx::rect(0, 0, rh->app->w, rh->app->h, 0x000000, 190);
-    int cx = rh->app->w / 2;
-    pxText("PAUSED", cx, 250);
+    gfx::rect(0, 0, rh->app->w, rh->app->h, 0x000000, 200);
+    int W = rh->app->w;
+    // FNaF 4 look: serif type like the game's menus, the dark-red ">>" marker of the title screen
+    gfx::text(uiSerif(72, true), "Paused", 0, 200, W, 90, 0xFFFFFF, 1 | 4, 255);
     for (int k = 0; k < 2; k++) {
-        int y = 380 + k * 100;
-        pxText(PZ_ITEM[k], cx, y);
-        if (k == pz.sel) gfx::rect(cx - pxWidth(PZ_ITEM[k]) / 2 - 38, y - 8, 16, 16, 0xFFFFFF, 255);
+        int y = 360 + k * 100;
+        bool sel = k == pz.sel;
+        gfx::text(uiSerif(52, true), PZ_ITEM[k], 0, y, W, 70, sel ? 0xFFFFFF : 0x9A9A9A, 1 | 4, 255);
+        if (sel) {
+            int tw = (int)(strlen(PZ_ITEM[k]) * 52 * 0.55f);
+            int mx = W / 2 - tw / 2 - 40, my = y + 26;
+            for (int c = 0; c < 2; c++) for (int i = 0; i < 9; i++) { int dx = i < 5 ? i : 8 - i; gfx::rect(mx - 18 + c * 14 + dx * 2, my - 1 + i * 2, 5, 2, 0xB00000, 255); }
+        }
     }
-    gfx::text(uiFont(24, false), "✕ select    ○ / START resume", 0, 640, rh->app->w, 50, 0x9A9A9A, 1 | 4, 255);
+    gfx::text(uiFont(24, false), "✕ select    ○ / START resume", 0, 640, W, 50, 0x9A9A9A, 1 | 4, 255);
 }
 // Extra Options > CRT Filter: soft scanlines over the 8-bit minigames
 static void drawCRT(Run* rh) {
     // only over the minigames themselves (frames with the on-screen joystick), never the loading / night-intro screens
     if (!plat::optCRT || rh->frameIndex == 19) return;
     int W = rh->app->w, H = rh->app->h;
-    for (int y = 0; y < H; y += 3) gfx::rect(0, y + 2, W, 1, 0x000000, 120);         // scanlines
-    for (int x = 0; x < W; x += 3) gfx::rect(x + 2, 0, 1, H, 0x000000, 28);          // faint aperture grille
+    for (int y = 0; y < H; y += 3) gfx::rect(0, y + 1, W, 2, 0x000000, 95);          // scanlines (no vertical grille)
     for (int i = 0; i < 10; i++) {                                                     // rounded-tube vignette
         int a = 70 - i * 7, w = 8 + i * 10;
         gfx::rect(0, 0, w, H, 0x000000, a / 3); gfx::rect(W - w, 0, w, H, 0x000000, a / 3);
@@ -1586,6 +1598,21 @@ void Run::draw() {
         float oy = (ld.options & 2) ? winY * ld.yCoef : (float)winY;
         for (auto& b : backdrops) {
             if (b.layer != (int)L) continue;
+            if (b.tile && b.img >= 0) {   // "motif" quick backdrop: the picture repeated over the whole box (the minigames' grid floors)
+                auto* ii = gfx::info(b.img);
+                if (ii && ii->w > 0 && ii->h > 0) {
+                    int bx = b.x - (int)ox, by = b.y - (int)oy;
+                    int x0 = std::max(bx, 0), y0 = std::max(by, 0), x1 = std::min(bx + b.w, app->w), y1 = std::min(by + b.h, app->h);
+                    if (x0 < x1 && y0 < y1) {
+                        gfx::clip(x0, y0, x1 - x0, y1 - y0);
+                        int sx = bx + (x0 - bx) / ii->w * ii->w, sy = by + (y0 - by) / ii->h * ii->h;
+                        for (int ty = sy; ty < y1; ty += ii->h)
+                            for (int tx = sx; tx < x1; tx += ii->w) gfx::image(b.img, tx + ii->hx, ty + ii->hy, 1, 1, 0, 255, 0xFFFFFF, false);
+                        gfx::clip(0, 0, 0, 0);
+                    }
+                }
+                continue;
+            }
             if (b.img >= 0) gfx::image(b.img, b.x - ox + (gfx::info(b.img) ? gfx::info(b.img)->hx : 0), b.y - oy + (gfx::info(b.img) ? gfx::info(b.img)->hy : 0), 1, 1, 0, 255, 0xFFFFFF, false);
             else gfx::rect(b.x - (int)ox, b.y - (int)oy, b.w, b.h, b.color, 255);
         }
